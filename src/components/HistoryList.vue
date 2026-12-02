@@ -1,0 +1,147 @@
+<script setup>
+import { onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import ScrollableRow from './ScrollableRow.vue'
+import VideoCard from './VideoCard.vue'
+import Icon from './ui/Icon.vue'
+import { useHistoryStore } from '../stores/history'
+import { playUrl } from '../lib/nav'
+
+defineProps({
+  variant: { type: String, default: 'grid' },
+})
+
+const router = useRouter()
+const history = useHistoryStore()
+
+onMounted(history.refresh)
+
+function cardProps(rec) {
+  return {
+    id: rec.id,
+    source: rec.source,
+    title: rec.title,
+    poster: rec.cover,
+    year: rec.year,
+    source_name: rec.source_name,
+    episodes: rec.total_episodes,
+    currentEpisode: rec.index,
+    progress: rec.total_time ? Math.round((rec.play_time / rec.total_time) * 100) : 0,
+  }
+}
+
+function resume(rec) {
+  router.push(playUrl(rec))
+}
+</script>
+
+<template>
+  <div class="history-list" :class="{ 'page-wrap': variant === 'grid' }">
+    <template v-if="history.records.length">
+      <div class="section-head">
+        <h2>{{ variant === 'row' ? '继续观看' : '观看历史' }}</h2>
+        <button class="clear-btn" @click="history.clearAll()">清空</button>
+      </div>
+
+      <ScrollableRow v-if="variant === 'row'">
+        <VideoCard
+          v-for="rec in history.records"
+          :key="rec.key"
+          v-bind="cardProps(rec)"
+          from="history"
+          @remove="history.remove($event.source, $event.id)"
+        />
+      </ScrollableRow>
+
+      <div v-else class="history-grid">
+        <div v-for="rec in history.records" :key="rec.key" class="history-item">
+          <VideoCard
+            v-bind="cardProps(rec)"
+            from="history"
+            @remove="history.remove($event.source, $event.id)"
+          />
+
+          <button class="resume-btn" @click="resume(rec)">
+            <Icon name="clock" :size="16" />
+            继续观看
+          </button>
+        </div>
+      </div>
+    </template>
+
+    <div v-else-if="variant === 'grid'" class="empty">
+      <Icon name="clock" :size="40" />
+      <p>暂无观看记录</p>
+      <span>开始观看后，这里会记录你的进度</span>
+    </div>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px 8px;
+  padding: 0 16px;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 24px 32px;
+  }
+}
+
+.history-item {
+  position: relative;
+
+  &:hover .resume-btn {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.resume-btn {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--primary);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: all 0.25s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+
+  &:hover {
+    background: var(--primary-hover);
+  }
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 64px 0;
+  color: var(--text-secondary);
+
+  p {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  span {
+    font-size: 13px;
+  }
+}
+</style>
